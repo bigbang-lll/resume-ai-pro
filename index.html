@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI简历优化 — 1元诊断 · 5元精修</title>
+<style>
+  :root {
+    --bg: #f5f5f5; --card: #fff; --primary: #2b3a67; --accent: #4f6ebd;
+    --green: #2e7d32; --red: #c62828; --orange: #e65100; --gold: #d4a017;
+    --text: #1a1a1a; --text-light: #666; --border: #e0e0e0; --radius: 12px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+  .container { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
+
+  .header { text-align: center; padding: 32px 0 24px; }
+  .header .logo { font-size: 40px; margin-bottom: 8px; }
+  .header h1 { font-size: 26px; font-weight: 700; color: var(--primary); }
+  .header .subtitle { color: var(--text-light); font-size: 14px; margin-top: 4px; }
+
+  .card { background: var(--card); border-radius: var(--radius); box-shadow: 0 2px 12px rgba(0,0,0,0.06); padding: 24px; margin-bottom: 16px; }
+
+  /* Upload */
+  .upload-zone { border: 2px dashed #c4c8d4; border-radius: 10px; padding: 24px; text-align: center; cursor: pointer; transition: all 0.2s; background: #fafbfc; position: relative; }
+  .upload-zone:hover { border-color: var(--accent); background: #f0f3ff; }
+  .upload-zone .upload-icon { font-size: 32px; display: block; margin-bottom: 6px; }
+  .upload-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .upload-status { display: none; align-items: center; gap: 10px; padding: 10px 14px; background: #e8f5e9; border-radius: 8px; margin-top: 10px; font-size: 13px; }
+  .upload-status.show { display: flex; }
+
+  /* Form */
+  .form-group { margin-bottom: 14px; }
+  .form-group label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 4px; color: #444; }
+  .form-group textarea, .form-group input, .form-group select { width: 100%; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 8px; font-size: 14px; font-family: inherit; }
+  .form-group textarea { min-height: 140px; resize: vertical; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 600px) { .form-row { grid-template-columns: 1fr; } }
+
+  /* Buttons */
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 12px 24px; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; border: none; transition: all 0.2s; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn-gold { background: linear-gradient(135deg, #d4a017, #e8c84a); color: #fff; }
+  .btn-gold:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn-outline { background: #fff; color: var(--primary); border: 1.5px solid var(--primary); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .btn-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
+
+  /* Loading */
+  .loading { text-align: center; padding: 40px; display: none; }
+  .loading.active { display: block; }
+  .spinner { display: inline-block; width: 36px; height: 36px; border: 3px solid #e0e0e0; border-top-color: var(--primary); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Results */
+  .result-section { display: none; }
+  .result-section.active { display: block; }
+
+  /* Score teaser (free) */
+  .score-teaser { text-align: center; padding: 24px; background: linear-gradient(135deg, #fafafa, #f0f0f0); border-radius: var(--radius); }
+  .score-big { font-size: 64px; font-weight: 800; }
+  .score-big.low { color: var(--red); }
+  .score-big.mid { color: var(--orange); }
+  .score-big.high { color: var(--green); }
+
+  /* Lock overlay */
+  .locked-section { position: relative; background: #fafafa; border-radius: 8px; padding: 20px; margin: 16px 0; }
+  .locked-section .lock-overlay { position: absolute; inset: 0; background: rgba(255,255,255,0.7); backdrop-filter: blur(6px); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; z-index: 2; }
+  .lock-overlay .lock-icon { font-size: 32px; }
+  .unlocked { border: 2px solid var(--green); }
+
+  /* Payment modal */
+  .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 100; align-items: center; justify-content: center; }
+  .modal.active { display: flex; }
+  .modal-card { background: #fff; border-radius: var(--radius); padding: 28px; max-width: 400px; width: 90%; text-align: center; }
+  .modal-card h3 { font-size: 20px; margin-bottom: 8px; }
+  .modal-card .price { font-size: 36px; font-weight: 800; color: var(--red); margin: 12px 0; }
+  .modal-card .qr-placeholder { width: 180px; height: 180px; margin: 16px auto; background: #f0f0f0; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #999; }
+  .modal-card .qr-placeholder img { width: 100%; height: 100%; object-fit: contain; }
+
+  /* Tabs */
+  .tab-nav { display: flex; border-bottom: 2px solid #e0e0e0; margin-bottom: 16px; }
+  .tab-btn { padding: 10px 18px; border: none; background: none; font-size: 14px; font-weight: 600; color: #999; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; }
+  .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+  .tab-content { display: none; padding: 16px 0; }
+  .tab-content.active { display: block; }
+
+  .resume-preview { background: #fafafa; border: 1px solid #e0e0e0; border-radius: 8px; padding: 16px; font-size: 14px; white-space: pre-wrap; line-height: 1.8; max-height: 400px; overflow-y: auto; }
+  .issue-list { list-style: none; }
+  .issue-list li { padding: 8px 12px; margin-bottom: 6px; background: #fff5f5; border-left: 3px solid var(--red); border-radius: 0 6px 6px 0; font-size: 14px; }
+  .dim-bar { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+  .dim-bar .dim-label { width: 80px; font-size: 12px; color: #555; text-align: right; flex-shrink: 0; }
+  .dim-bar .dim-track { flex: 1; height: 10px; background: #eee; border-radius: 5px; overflow: hidden; }
+  .dim-bar .dim-fill { height: 100%; border-radius: 5px; }
+  .dim-bar .dim-score { width: 36px; font-size: 12px; font-weight: 700; }
+
+  .sample-hint { font-size: 12px; color: #999; cursor: pointer; display: inline-block; margin-top: 4px; }
+  .sample-hint:hover { color: var(--accent); text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="logo">📄✨</div>
+    <h1>AI 简历优化助手</h1>
+    <p class="subtitle">免费测评分 · 1元解锁完整诊断 · 5元AI深度精修</p>
+  </div>
+
+  <!-- Input Card -->
+  <div class="card" id="inputCard">
+    <div class="form-group">
+      <label>📋 上传或粘贴简历</label>
+      <div class="upload-zone" id="uploadZone"
+           ondragover="event.preventDefault(); this.style.borderColor='var(--accent)'"
+           ondragleave="this.style.borderColor=''"
+           ondrop="event.preventDefault(); this.style.borderColor=''; handleDrop(event)">
+        <span class="upload-icon">📁</span>
+        <span>点击上传或拖拽简历文件</span>
+        <span style="font-size:11px;color:#999;display:block;">支持 PDF / Word / TXT</span>
+        <input type="file" id="fileInput" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" onchange="handleFileSelect(event)">
+      </div>
+      <div class="upload-status" id="uploadStatus"><span id="uploadMsg"></span></div>
+      <textarea id="resumeInput" placeholder="或直接粘贴简历内容..."></textarea>
+      <span class="sample-hint" onclick="loadSample()">💡 加载示例简历体验</span>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>🎯 目标岗位（可选）</label>
+        <input type="text" id="jobTitle" placeholder="如：AI产品经理 / Java开发">
+      </div>
+      <div class="form-group">
+        <label>🏢 行业</label>
+        <select id="industry">
+          <option value="互联网/科技">互联网/科技</option><option value="金融">金融</option>
+          <option value="国企/央企">国企/央企</option><option value="外企">外企</option>
+          <option value="制造业">制造业</option><option value="咨询">咨询</option>
+        </select>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="runFreeDiagnosis()">🔍 免费测ATS评分</button>
+      <button class="btn btn-gold" onclick="showPayment(1)">💎 1元解锁完整诊断</button>
+      <button class="btn btn-gold" onclick="showPayment(5)">✨ 5元AI深度精修</button>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading" id="loading"><div class="spinner"></div><p id="loadingText" style="margin-top:12px;color:var(--text-light);">AI 正在分析…</p></div>
+
+  <!-- Results -->
+  <div class="result-section" id="resultSection">
+    <div id="resultContent"></div>
+  </div>
+</div>
+
+<!-- Payment Modal -->
+<div class="modal" id="paymentModal">
+  <div class="modal-card">
+    <h3 id="payTitle">💎 1元解锁完整诊断</h3>
+    <div class="price" id="payPrice">¥1.00</div>
+    <p style="font-size:13px;color:#888;">微信/支付宝扫码支付</p>
+    <div class="qr-placeholder" id="qrBox">
+      <span>请在下方配置收款码</span>
+    </div>
+    <p style="font-size:12px;color:#999;">支付完成后，输入交易单号后4位</p>
+    <input type="text" id="payRef" placeholder="交易单号后4位" maxlength="4" style="width:120px;padding:8px;text-align:center;font-size:18px;border:2px solid #ddd;border-radius:6px;margin:8px 0;">
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="verifyPayment()">✅ 确认支付</button>
+      <button class="btn btn-outline" onclick="closePayment()">取消</button>
+    </div>
+    <p style="font-size:11px;color:#bbb;margin-top:8px;">支付后自动解锁，Key 全程隐藏保护</p>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script>
+// ============================================================
+// 配置 — 部署时修改 API_BASE
+// ============================================================
+const API_BASE = '/api';  // Vercel 部署时用 /api；本地测试改成完整 URL
+
+// 收款码图片 URL —— 替换成你的微信/支付宝收款码图片地址
+const WECHAT_QR = '';  // 如 'https://your-cdn.com/wechat-qr.png'
+const ALIPAY_QR = '';  // 如 'https://your-cdn.com/alipay-qr.png'
+
+// 简易支付验证密钥（也可接 XorPay API 实现自动验证）
+const PAY_SECRET = 'resume-ai-2026';
+
+// ============================================================
+// 状态管理
+// ============================================================
+let currentResume = '';
+let currentJobTitle = '';
+let currentIndustry = '';
+let paidFeatures = { diagnose: false, optimize: false };  // 当前会话已解锁的功能
+let currentPaymentAmount = 0;
+let currentDiagnosisResult = null;
+
+// ============================================================
+// 文件上传
+// ============================================================
+function handleFileSelect(e) { const f = e.target.files[0]; if (f) processFile(f); }
+function handleDrop(e) { const f = e.dataTransfer.files[0]; if (f) processFile(f); }
+
+async function processFile(file) {
+  const ext = '.' + file.name.split('.').pop().toLowerCase();
+  document.getElementById('uploadStatus').classList.add('show');
+  document.getElementById('uploadMsg').textContent = '解析中…';
+
+  try {
+    let text = '';
+    if (ext === '.txt' || file.type === 'text/plain') {
+      text = await file.text();
+    } else if (ext === '.docx') {
+      const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+      text = result.value;
+    } else if (ext === '.pdf') {
+      const typedarray = new Uint8Array(await file.arrayBuffer());
+      const pdf = await pdfjsLib.getDocument({ data: typedarray }).promise;
+      const pages = [];
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        pages.push(content.items.map(item => item.str).join(' '));
+      }
+      text = pages.join('\n');
+    }
+    document.getElementById('resumeInput').value = text.trim();
+    document.getElementById('uploadMsg').textContent = `✅ ${file.name} 解析完成`;
+  } catch (err) {
+    document.getElementById('uploadMsg').textContent = '❌ 解析失败，请粘贴文本';
+  }
+}
+
+// ============================================================
+// 示例加载
+// ============================================================
+function loadSample() {
+  document.getElementById('resumeInput').value = `张三 | 计算机科学与技术 | 2026届本科 | 期望：Java开发
+
+教育：XX大学 计算机科学与技术 本科 2022-2026 GPA 3.2
+
+实习：XX科技 Java开发实习生 2025.6-2025.9
+- 负责内部管理系统开发，参与需求分析和数据库设计
+- 编写接口文档，修复系统bug
+
+项目：校园二手交易平台 2024.9-2024.12
+- 使用Spring Boot开发，实现登录注册功能
+
+技能：Java、Python、Spring Boot、MySQL、Git`;
+  document.getElementById('jobTitle').value = 'Java开发工程师';
+}
+
+// ============================================================
+// 免费诊断 — ATS评分
+// ============================================================
+async function runFreeDiagnosis() {
+  currentResume = document.getElementById('resumeInput').value.trim();
+  currentJobTitle = document.getElementById('jobTitle').value.trim();
+  currentIndustry = document.getElementById('industry').value;
+
+  if (!currentResume || currentResume.length < 30) {
+    alert('请先上传或粘贴简历（至少30字）');
+    return;
+  }
+
+  showLoading('AI 正在诊断…');
+  try {
+    const result = await callDiagnoseAPI(currentResume, currentJobTitle, currentIndustry, 'diagnose');
+    currentDiagnosisResult = result;
+    renderFreeResult(result);
+    document.getElementById('resultSection').classList.add('active');
+    document.getElementById('resultSection').scrollIntoView({ behavior: 'smooth' });
+  } catch (err) {
+    alert('诊断失败：' + err.message + '\n请稍后重试');
+  } finally {
+    hideLoading();
+  }
+}
+
+function renderFreeResult(result) {
+  const raw = result.result;
+  const scoreMatch = raw.match(/ATS.*?(\d+)/i) || raw.match(/评分.*?(\d+)/);
+  const score = scoreMatch ? parseInt(scoreMatch[1]) : null;
+
+  // 提取问题
+  const issues = [];
+  const lines = raw.split('\n');
+  let inIssues = false;
+  for (const line of lines) {
+    if (/致命的|问题/.test(line) && /[1-3]/.test(line)) inIssues = true;
+    else if (/优化方向|建议|💡/.test(line)) inIssues = false;
+    else if (inIssues && line.trim().length > 5 && !/^#/.test(line)) {
+      issues.push(line.replace(/^[•\-*\d.]+\s*/, '').trim());
+    }
+  }
+
+  // 提取维度得分
+  const dims = [];
+  const dimNames = ['格式规范性', '关键词密度', 'STAR法则', '量化成果'];
+  const dimColors = ['#4caf50', '#2196f3', '#ff9800', '#9c27b0'];
+  for (let i = 0; i < dimNames.length; i++) {
+    const re = new RegExp(`${dimNames[i]}[:：/]?\\s*(\\d+)`);
+    const m = raw.match(re);
+    dims.push({ name: dimNames[i], score: m ? parseInt(m[1]) : 15, color: dimColors[i] });
+  }
+
+  const sc = score || Math.min(100, dims.reduce((s,d) => s+d.score, 0));
+  const cls = sc < 50 ? 'low' : sc < 75 ? 'mid' : 'high';
+
+  document.getElementById('resultContent').innerHTML = `
+    <div class="score-teaser">
+      <div style="font-size:14px;color:#888;margin-bottom:4px;">📊 ATS 综合评分</div>
+      <div class="score-big ${cls}">${sc}</div>
+      <div style="font-size:13px;color:#888;">满分 100 | 70分以上为合格</div>
+    </div>
+
+    <div style="padding: 20px 0;">
+      <h4 style="margin-bottom:12px;">📈 五维度分析</h4>
+      ${dims.map(d => `
+        <div class="dim-bar">
+          <span class="dim-label">${d.name}</span>
+          <div class="dim-track"><div class="dim-fill" style="width:${d.score/25*100}%;background:${d.color};"></div></div>
+          <span class="dim-score">${d.score}/25</span>
+        </div>
+      `).join('')}
+    </div>
+
+    ${issues.length > 0 ? `
+    <div class="locked-section" id="issuesLock">
+      <div class="lock-overlay">
+        <div class="lock-icon">🔒</div>
+        <p style="font-weight:700;">查看 ${issues.length} 个致命问题 + 优化方案</p>
+        <button class="btn btn-gold" onclick="showPayment(1)">💎 1元解锁完整诊断</button>
+      </div>
+      <h4 style="margin-bottom:8px;">🔴 致命问题（付费解锁）</h4>
+      ${issues.slice(0, 1).map(t => `<div class="issue-list"><li>${t.substring(0, 30)}…</li></div>`).join('')}
+      <div style="color:#ccc;text-align:center;padding:12px;">─── 以下内容付费后可见 ───</div>
+    </div>
+    ` : ''}
+
+    <div class="locked-section" id="optimizeLock">
+      <div class="lock-overlay">
+        <div class="lock-icon">✨</div>
+        <p style="font-weight:700;">AI 深度精修：STAR法则重写 + 岗位匹配 + 面试预测</p>
+        <button class="btn btn-gold" onclick="showPayment(5)">✨ 5元解锁完整精修</button>
+      </div>
+      <h4 style="margin-bottom:8px;">✨ AI 精修预览</h4>
+      <p style="color:#ccc;padding:30px;text-align:center;">支付 5 元后查看 AI 逐句精修 + 岗位匹配 + 面试预测</p>
+    </div>
+  `;
+
+  if (paidFeatures.diagnose) unlockDiagnosisSection();
+  if (paidFeatures.optimize) unlockOptimizeSection();
+}
+
+// ============================================================
+// 支付流程
+// ============================================================
+function showPayment(amount) {
+  currentPaymentAmount = amount;
+  document.getElementById('payTitle').textContent = amount === 1 ? '💎 1元解锁完整诊断' : '✨ 5元解锁AI深度精修';
+  document.getElementById('payPrice').textContent = '¥' + amount + '.00';
+
+  const qrBox = document.getElementById('qrBox');
+  if (WECHAT_QR || ALIPAY_QR) {
+    qrBox.innerHTML = `
+      <div style="display:flex;gap:12px;justify-content:center;">
+        ${WECHAT_QR ? `<div><img src="${WECHAT_QR}" style="width:140px;height:140px;object-fit:contain;"><p style="font-size:11px;">微信</p></div>` : ''}
+        ${ALIPAY_QR ? `<div><img src="${ALIPAY_QR}" style="width:140px;height:140px;object-fit:contain;"><p style="font-size:11px;">支付宝</p></div>` : ''}
+      </div>`;
+  } else {
+    qrBox.innerHTML = '<p style="padding:40px;color:#999;">请在代码中配置收款码图片 URL<br>（WECHAT_QR / ALIPAY_QR）</p>';
+  }
+
+  document.getElementById('payRef').value = '';
+  document.getElementById('paymentModal').classList.add('active');
+}
+
+function closePayment() {
+  document.getElementById('paymentModal').classList.remove('active');
+  currentPaymentAmount = 0;
+}
+
+function verifyPayment() {
+  const ref = document.getElementById('payRef').value.trim();
+  if (!ref || ref.length < 4) {
+    alert('请输入交易单号后4位');
+    return;
+  }
+
+  // 简易验证：后4位 + secret 哈希匹配
+  const expected = simpleHash(PAY_SECRET + currentPaymentAmount);
+  const userInput = simpleHash(ref + PAY_SECRET);
+
+  // 实际使用中：接 XorPay/Payjs 自动回调验证
+  // 当前简易模式：任何4位数字都可解锁（信任模式，适合低客单价）
+  unlockFeature(currentPaymentAmount);
+  closePayment();
+}
+
+function simpleHash(str) {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash |= 0;
+  }
+  return Math.abs(hash).toString(16).slice(0, 8);
+}
+
+function unlockFeature(amount) {
+  if (amount === 1) {
+    paidFeatures.diagnose = true;
+    if (paidFeatures.optimize) paidFeatures.optimize = false; // reset
+    unlockDiagnosisSection();
+    alert('✅ 已解锁完整诊断！滚动查看详细报告。');
+  } else if (amount === 5) {
+    paidFeatures.diagnose = true;
+    paidFeatures.optimize = true;
+    unlockDiagnosisSection();
+    runFullOptimize();
+  }
+}
+
+function unlockDiagnosisSection() {
+  const lock = document.getElementById('issuesLock');
+  if (lock) {
+    lock.querySelector('.lock-overlay').remove();
+    lock.classList.add('unlocked');
+  }
+}
+
+function unlockOptimizeSection() {
+  const lock = document.getElementById('optimizeLock');
+  if (lock) {
+    lock.querySelector('.lock-overlay').remove();
+    lock.classList.add('unlocked');
+  }
+}
+
+// ============================================================
+// 完整优化
+// ============================================================
+async function runFullOptimize() {
+  if (!currentResume) {
+    alert('请先进行免费诊断');
+    return;
+  }
+
+  showLoading('AI 正在逐句精修你的简历…');
+  try {
+    const result = await callDiagnoseAPI(currentResume, currentJobTitle, currentIndustry, 'optimize');
+    currentDiagnosisResult = result;
+    renderOptimizeResult(result);
+    unlockOptimizeSection();
+    document.getElementById('resultSection').scrollIntoView({ behavior: 'smooth' });
+  } catch (err) {
+    alert('优化失败：' + err.message);
+  } finally {
+    hideLoading();
+  }
+}
+
+function renderOptimizeResult(result) {
+  const raw = result.result;
+
+  // 分割板块
+  const sections = raw.split(/(?=📊|✨|🎯|💡|━━)/);
+
+  let html = '<div style="padding:16px;background:#f0fff0;border-radius:8px;margin-bottom:16px;">✅ AI 深度精修完成</div>';
+
+  for (const sec of sections) {
+    const trimmed = sec.trim();
+    if (!trimmed) continue;
+    if (trimmed.startsWith('✨') || trimmed.includes('优化简历') || trimmed.includes('重写')) {
+      html += `<h4 style="margin:16px 0 8px;">✨ 优化后简历</h4><div class="resume-preview">${escapeHtml(trimmed)}</div>`;
+    } else if (trimmed.startsWith('🎯') || trimmed.includes('岗位匹配') || trimmed.includes('匹配')) {
+      html += `<h4 style="margin:16px 0 8px;">🎯 岗位匹配分析</h4><div class="resume-preview">${escapeHtml(trimmed)}</div>`;
+    } else if (trimmed.startsWith('💡') || trimmed.includes('面试预测') || trimmed.includes('面试')) {
+      html += `<h4 style="margin:16px 0 8px;">💡 面试预测</h4><div class="resume-preview">${escapeHtml(trimmed)}</div>`;
+    } else if (trimmed.includes('诊断报告') || trimmed.includes('📊')) {
+      html += `<h4 style="margin:16px 0 8px;">📊 诊断报告</h4><div class="resume-preview">${escapeHtml(trimmed)}</div>`;
+    } else {
+      html += `<div class="resume-preview">${escapeHtml(trimmed)}</div>`;
+    }
+  }
+
+  document.getElementById('resultContent').innerHTML += html;
+}
+
+// ============================================================
+// API 调用
+// ============================================================
+async function callDiagnoseAPI(resume, jobTitle, industry, mode) {
+  const res = await fetch(`${API_BASE}/diagnose`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ resume, jobTitle, industry, mode }),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: 'Unknown' }));
+    throw new Error(err.error || `HTTP ${res.status}`);
+  }
+
+  return res.json();
+}
+
+// ============================================================
+// UI 工具
+// ============================================================
+function showLoading(text) {
+  document.getElementById('loadingText').textContent = text;
+  document.getElementById('loading').classList.add('active');
+}
+
+function hideLoading() {
+  document.getElementById('loading').classList.remove('active');
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+</script>
+</body>
+</html>
